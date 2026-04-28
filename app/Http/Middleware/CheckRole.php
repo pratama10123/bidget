@@ -13,7 +13,7 @@ class CheckRole
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
-    public function handle(Request $request, Closure $next, string ...$roles): Response
+    public function handle(Request $request, Closure $next, string $role): Response
     {
         $petugas = auth('petugas')->user();
 
@@ -23,7 +23,7 @@ class CheckRole
 
         $level = $petugas->level->level ?? null;
 
-        if (!$level || !in_array($level, $roles)) {
+        if (!$level || $level !== $role) {
             abort(403, 'Anda tidak memiliki hak akses yang sesuai.');
         }
 

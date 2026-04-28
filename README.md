@@ -1,6 +1,6 @@
 # 🏆 Sistem Lelang Online
 
-Aplikasi **Sistem Lelang Online** berbasis web yang dibangun menggunakan **Laravel 13**, **Livewire 4**, dan **Bootstrap 5**. Aplikasi ini memungkinkan masyarakat untuk mengikuti lelang barang secara *real-time* serta petugas untuk mengelola barang, lelang, dan laporan.
+Aplikasi **Sistem Lelang Online** berbasis web yang dibangun menggunakan **Laravel 13**, **Livewire 4**, dan **Bootstrap 5**. Aplikasi ini memungkinkan masyarakat untuk mengikuti lelang barang secara *real-time* serta petugas untuk mengelola barang, lelang, petugas, dan laporan dengan pemisahan hak akses berdasarkan level.
 
 ---
 
@@ -76,7 +76,7 @@ Akses aplikasi di **http://localhost:8000**
 
 | Role | Username | Password |
 |---|---|---|
-| **Admin Petugas** | `admin` | `password` |
+| **Administrator** | `admin` | `password` |
 | **Petugas** | `petugas1` | `petugas1` |
 | **Masyarakat (Budi)** | `budi` | `password` |
 | **Masyarakat (Siti)** | `siti` | `password` |
@@ -131,23 +131,59 @@ tb_masyarakat (1) ──< (N) history_lelang (penawar)
 
 ### Halaman Petugas / Admin
 
-| Method | URI | Name | Middleware |
-|---|---|---|---|
-| GET | `/petugas/login` | `petugas.login` | `guest:petugas` |
-| POST | `/petugas/login` | — | `guest:petugas` |
-| POST | `/petugas/logout` | `petugas.logout` | `auth:petugas` |
-| GET | `/admin` | `admin.dashboard` | `auth:petugas`, `role` |
-| GET | `/admin/barang` | `admin.barang.index` | CRUD Barang |
-| GET | `/admin/barang/create` | `admin.barang.create` | — |
-| POST | `/admin/barang` | `admin.barang.store` | — |
-| GET | `/admin/barang/{id}/edit` | `admin.barang.edit` | — |
-| PUT | `/admin/barang/{id}` | `admin.barang.update` | — |
-| DELETE | `/admin/barang/{id}` | `admin.barang.destroy` | — |
-| GET | `/admin/lelang` | `admin.lelang.index` | Daftar lelang (filter status) |
-| GET | `/admin/lelang/create` | `admin.lelang.create` | Form buka lelang |
-| POST | `/admin/lelang` | `admin.lelang.store` | Proses buka lelang |
-| POST | `/admin/lelang/{id}/tutup` | `admin.lelang.tutup` | Tutup lelang |
-| GET | `/admin/laporan` | `admin.laporan.index` | Laporan lelang selesai |
+Semua route `/admin` membutuhkan middleware `auth:petugas`.  
+Route tertentu dibatasi lebih lanjut dengan middleware `role:administrator` atau `role:petugas`.
+
+| Method | URI | Name | Middleware Role | Keterangan |
+|---|---|---|---|---|
+| GET | `/petugas/login` | `petugas.login` | — | Form login petugas |
+| POST | `/petugas/login` | — | — | Proses login petugas |
+| POST | `/petugas/logout` | `petugas.logout` | `auth:petugas` | Logout petugas |
+| GET | `/admin` | `admin.dashboard` | — | Dashboard (semua level) |
+| GET | `/admin/barang` | `admin.barang.index` | — | CRUD Barang (semua level) |
+| GET | `/admin/barang/create` | `admin.barang.create` | — | — |
+| POST | `/admin/barang` | `admin.barang.store` | — | — |
+| GET | `/admin/barang/{id}/edit` | `admin.barang.edit` | — | — |
+| PUT | `/admin/barang/{id}` | `admin.barang.update` | — | — |
+| DELETE | `/admin/barang/{id}` | `admin.barang.destroy` | — | — |
+| GET | `/admin/petugas` | `admin.petugas.index` | `administrator` | CRUD Petugas (admin only) |
+| GET | `/admin/petugas/create` | `admin.petugas.create` | `administrator` | — |
+| POST | `/admin/petugas` | `admin.petugas.store` | `administrator` | — |
+| GET | `/admin/petugas/{id}/edit` | `admin.petugas.edit` | `administrator` | — |
+| PUT | `/admin/petugas/{id}` | `admin.petugas.update` | `administrator` | — |
+| DELETE | `/admin/petugas/{id}` | `admin.petugas.destroy` | `administrator` | — |
+| GET | `/admin/lelang` | `admin.lelang.index` | `petugas` | Manajemen lelang (petugas only) |
+| GET | `/admin/lelang/create` | `admin.lelang.create` | `petugas` | Form buka lelang |
+| POST | `/admin/lelang` | `admin.lelang.store` | `petugas` | Proses buka lelang |
+| POST | `/admin/lelang/{id}/tutup` | `admin.lelang.tutup` | `petugas` | Tutup lelang |
+| GET | `/admin/laporan` | `admin.laporan.index` | — | Laporan lelang selesai (semua level) |
+
+---
+
+## 🛡️ Sistem Role & Hak Akses
+
+### Pemisahan Hak Akses
+
+| Fitur | Administrator | Petugas |
+|---|---|---|
+| Dashboard | ✅ | ✅ |
+| Kelola Barang (CRUD) | ✅ | ✅ |
+| Kelola Petugas (CRUD) | ✅ | ❌ |
+| Buka/Tutup Lelang | ❌ | ✅ |
+| Lihat Laporan | ✅ | ✅ |
+
+### Middleware CheckRole
+
+- Alias: `role` (didafarkan di `bootstrap/app.php`)
+- Parameter: `role:administrator` atau `role:petugas`
+- Mengecek `auth('petugas')->user()->level->level` sesuai parameter
+
+### Sidebar Dinamis
+
+Sidebar di `layouts/admin.blade.php` menyesuaikan menu berdasarkan level:
+
+- **Administrator:** Dashboard, Barang, **Petugas**, Laporan
+- **Petugas:** Dashboard, Barang, **Lelang**, Laporan
 
 ---
 
@@ -179,7 +215,7 @@ tb_masyarakat (1) ──< (N) history_lelang (penawar)
 | `auth:petugas` | — | Autentikasi guard petugas |
 | `guest:web` | — | Redirect jika sudah login masyarakat |
 | `guest:petugas` | — | Redirect jika sudah login petugas |
-| `CheckRole` | `role` | Cek level petugas (`administrator`, `petugas`) |
+| `CheckRole` | `role` | Cek level petugas (`administrator` / `petugas`) |
 
 ---
 
@@ -188,20 +224,21 @@ tb_masyarakat (1) ──< (N) history_lelang (penawar)
 ```
 app/Http/Controllers/
 ├── Admin/
-│   ├── BarangController.php      # CRUD Barang
-│   ├── LelangController.php      # Manajemen lelang (buka/tutup)
-│   └── LaporanController.php     # Laporan lelang selesai
+│   ├── BarangController.php      # CRUD Barang (semua level)
+│   ├── LelangController.php      # Manajemen lelang — buka/tutup (petugas only)
+│   ├── LaporanController.php     # Laporan lelang selesai (semua level)
+│   └── PetugasController.php     # CRUD Petugas (administrator only)
 ├── Auth/
 │   ├── LogoutController.php      # Unified logout multi-guard
 │   ├── MasyarakatLoginController.php
 │   ├── PetugasLoginController.php
 │   └── RegisterController.php
-├── DashboardController.php       # Dashboard admin
+├── DashboardController.php       # Dashboard admin (semua level)
 └── LelangPublicController.php    # Halaman publik
 
 resources/views/
 ├── layouts/
-│   ├── admin.blade.php           # Layout admin (sidebar + navbar)
+│   ├── admin.blade.php           # Layout admin (sidebar dinamis berdasarkan level)
 │   └── guest.blade.php           # Layout publik
 ├── auth/
 │   ├── login.blade.php
@@ -213,6 +250,10 @@ resources/views/
 │   │   ├── index.blade.php
 │   │   ├── create.blade.php
 │   │   └── edit.blade.php
+│   ├── petugas/
+│   │   ├── index.blade.php       # Tabel data petugas
+│   │   ├── create.blade.php      # Form tambah petugas
+│   │   └── edit.blade.php        # Form edit petugas (password opsional)
 │   ├── lelang/
 │   │   ├── index.blade.php
 │   │   └── create.blade.php
@@ -235,7 +276,7 @@ Seeder akan mengisi data contoh sebagai berikut:
 | Tabel | Jumlah | Detail |
 |---|---|---|
 | `tb_level` | 2 | `administrator`, `petugas` |
-| `tb_petugas` | 2 | `admin` (level 1), `petugas1` (level 2) |
+| `tb_petugas` | 2 | `admin` (administrator), `petugas1` (petugas) |
 | `tb_masyarakat` | 5 | Budi, Siti, Ahmad, Dewi, Rudi |
 | `tb_barang` | 3 | Vespa Sprint 1968, Lukisan Affandi, Polygon Xtrada 6 |
 | `tb_lelang` | 2 | 1 ditutup (Vespa), 1 dibuka (Lukisan) |
@@ -246,8 +287,11 @@ Seeder akan mengisi data contoh sebagai berikut:
 ## 🛠️ Fitur Unggulan
 
 - ✅ **Multi-Autentikasi Manual** — Dua guard terpisah (`web` untuk masyarakat, `petugas` untuk petugas) tanpa Breeze/Jetstream
-- ✅ **Middleware Role** — Pembatasan akses berdasarkan level petugas
+- ✅ **Pemisahan Role Administrator & Petugas** — Hak akses berbeda untuk CRUD petugas, manajemen lelang, dan laporan
+- ✅ **Middleware Role Spesifik** — Parameter tunggal `role:administrator` / `role:petugas`
+- ✅ **Sidebar Dinamis** — Menu menyesuaikan level user yang login
 - ✅ **CRUD Barang** — Manajemen data barang dengan validasi
+- ✅ **CRUD Petugas** — Manajemen data petugas oleh administrator (dengan proteksi hapus jika lelang aktif)
 - ✅ **Manajemen Lelang** — Buka & tutup lelang oleh petugas
 - ✅ **Live Bidding** — Penawaran real-time dengan polling otomatis
 - ✅ **Race Condition Protection** — DB Transaction + `lockForUpdate`

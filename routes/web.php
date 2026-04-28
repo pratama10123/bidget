@@ -36,33 +36,55 @@ Route::post('/petugas/logout', [LogoutController::class, 'logout'])->name('petug
 
 /*
 |--------------------------------------------------------------------------
-| Rute Admin (Petugas)
+| Rute Dashboard & Barang — Bisa diakses Administrator & Petugas
 |--------------------------------------------------------------------------
 */
-Route::prefix('admin')
-    ->middleware(['auth:petugas', 'role:administrator,petugas'])
-    ->group(function () {
+Route::prefix('admin')->middleware(['auth:petugas'])->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('admin.dashboard');
 
-        Route::get('/', [DashboardController::class, 'index'])->name('admin.dashboard');
+    Route::resource('/barang', \App\Http\Controllers\Admin\BarangController::class)
+        ->except(['show'])
+        ->names([
+            'index'   => 'admin.barang.index',
+            'create'  => 'admin.barang.create',
+            'store'   => 'admin.barang.store',
+            'edit'    => 'admin.barang.edit',
+            'update'  => 'admin.barang.update',
+            'destroy' => 'admin.barang.destroy',
+        ]);
 
-        Route::resource('/barang', \App\Http\Controllers\Admin\BarangController::class)
-            ->except(['show'])
-            ->names([
-                'index'   => 'admin.barang.index',
-                'create'  => 'admin.barang.create',
-                'store'   => 'admin.barang.store',
-                'edit'    => 'admin.barang.edit',
-                'update'  => 'admin.barang.update',
-                'destroy' => 'admin.barang.destroy',
-            ]);
+    Route::get('/laporan', [\App\Http\Controllers\Admin\LaporanController::class, 'index'])->name('admin.laporan.index');
+});
 
-        Route::get('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'index'])->name('admin.lelang.index');
-        Route::get('/lelang/create', [\App\Http\Controllers\Admin\LelangController::class, 'create'])->name('admin.lelang.create');
-        Route::post('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'store'])->name('admin.lelang.store');
-        Route::post('/lelang/{id}/tutup', [\App\Http\Controllers\Admin\LelangController::class, 'tutup'])->name('admin.lelang.tutup');
+/*
+|--------------------------------------------------------------------------
+| Rute Petugas (CRUD) — Administrator only
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin')->middleware(['auth:petugas', 'role:administrator'])->group(function () {
+    Route::resource('/petugas', \App\Http\Controllers\Admin\PetugasController::class)
+        ->except(['show'])
+        ->names([
+            'index'   => 'admin.petugas.index',
+            'create'  => 'admin.petugas.create',
+            'store'   => 'admin.petugas.store',
+            'edit'    => 'admin.petugas.edit',
+            'update'  => 'admin.petugas.update',
+            'destroy' => 'admin.petugas.destroy',
+        ]);
+});
 
-        Route::get('/laporan', [\App\Http\Controllers\Admin\LaporanController::class, 'index'])->name('admin.laporan.index');
-    });
+/*
+|--------------------------------------------------------------------------
+| Rute Lelang (buka/tutup) — Petugas only
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin')->middleware(['auth:petugas', 'role:petugas'])->group(function () {
+    Route::get('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'index'])->name('admin.lelang.index');
+    Route::get('/lelang/create', [\App\Http\Controllers\Admin\LelangController::class, 'create'])->name('admin.lelang.create');
+    Route::post('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'store'])->name('admin.lelang.store');
+    Route::post('/lelang/{id}/tutup', [\App\Http\Controllers\Admin\LelangController::class, 'tutup'])->name('admin.lelang.tutup');
+});
 
 /*
 |--------------------------------------------------------------------------

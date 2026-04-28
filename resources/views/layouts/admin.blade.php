@@ -15,6 +15,9 @@
             <div class="p-3 border-bottom border-secondary">
                 <h5 class="mb-0">Sistem Lelang</h5>
             </div>
+            @php
+                $userLevel = auth('petugas')->user()->level->level ?? '';
+            @endphp
             <ul class="nav nav-pills flex-column p-3">
                 <li class="nav-item">
                     <a href="{{ route('admin.dashboard') }}" class="nav-link text-white {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
@@ -26,11 +29,20 @@
                         <i class="bi bi-box me-2"></i>Barang
                     </a>
                 </li>
+                @if ($userLevel === 'administrator')
+                <li class="nav-item">
+                    <a href="{{ route('admin.petugas.index') }}" class="nav-link text-white {{ request()->routeIs('admin.petugas.*') ? 'active' : '' }}">
+                        <i class="bi bi-people me-2"></i>Petugas
+                    </a>
+                </li>
+                @endif
+                @if ($userLevel === 'petugas')
                 <li class="nav-item">
                     <a href="{{ route('admin.lelang.index') }}" class="nav-link text-white {{ request()->routeIs('admin.lelang.*') ? 'active' : '' }}">
                         <i class="bi bi-hammer me-2"></i>Lelang
                     </a>
                 </li>
+                @endif
                 <li class="nav-item">
                     <a href="{{ route('admin.laporan.index') }}" class="nav-link text-white {{ request()->routeIs('admin.laporan.*') ? 'active' : '' }}">
                         <i class="bi bi-file-earmark-text me-2"></i>Laporan
