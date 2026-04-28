@@ -1,0 +1,74 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Auth\MasyarakatLoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\PetugasLoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\DashboardController;
+
+/*
+|--------------------------------------------------------------------------
+| Rute Autentikasi Masyarakat
+|--------------------------------------------------------------------------
+*/
+Route::middleware('guest:web')->group(function () {
+    Route::get('/login', [MasyarakatLoginController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [MasyarakatLoginController::class, 'login']);
+
+    Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register']);
+});
+
+Route::post('/logout', [LogoutController::class, 'logout'])->name('logout')->middleware('auth:web');
+
+/*
+|--------------------------------------------------------------------------
+| Rute Autentikasi Petugas
+|--------------------------------------------------------------------------
+*/
+Route::middleware('guest:petugas')->group(function () {
+    Route::get('/petugas/login', [PetugasLoginController::class, 'showLoginForm'])->name('petugas.login');
+    Route::post('/petugas/login', [PetugasLoginController::class, 'login']);
+});
+
+Route::post('/petugas/logout', [LogoutController::class, 'logout'])->name('petugas.logout')->middleware('auth:petugas');
+
+/*
+|--------------------------------------------------------------------------
+| Rute Admin (Petugas)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin')
+    ->middleware(['auth:petugas', 'role:administrator,petugas'])
+    ->group(function () {
+
+        Route::get('/', [DashboardController::class, 'index'])->name('admin.dashboard');
+
+        Route::resource('/barang', \App\Http\Controllers\Admin\BarangController::class)
+            ->except(['show'])
+            ->names([
+                'index'   => 'admin.barang.index',
+                'create'  => 'admin.barang.create',
+                'store'   => 'admin.barang.store',
+                'edit'    => 'admin.barang.edit',
+                'update'  => 'admin.barang.update',
+                'destroy' => 'admin.barang.destroy',
+            ]);
+
+        Route::get('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'index'])->name('admin.lelang.index');
+        Route::get('/lelang/create', [\App\Http\Controllers\Admin\LelangController::class, 'create'])->name('admin.lelang.create');
+        Route::post('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'store'])->name('admin.lelang.store');
+        Route::post('/lelang/{id}/tutup', [\App\Http\Controllers\Admin\LelangController::class, 'tutup'])->name('admin.lelang.tutup');
+
+        Route::get('/laporan', [\App\Http\Controllers\Admin\LaporanController::class, 'index'])->name('admin.laporan.index');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Rute Publik (Guest)
+|--------------------------------------------------------------------------
+*/
+Route::get('/', [\App\Http\Controllers\LelangPublicController::class, 'index'])->name('home');
+Route::get('/lelang', [\App\Http\Controllers\LelangPublicController::class, 'index'])->name('lelang.index');
+Route::get('/lelang/{id}', [\App\Http\Controllers\LelangPublicController::class, 'show'])->name('lelang.show');
