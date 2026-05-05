@@ -16,7 +16,8 @@ new class extends Component
     {
         $this->winners = Lelang::where('status', 'ditutup')
             ->whereNotNull('id_user')
-            ->with(['barang', 'pemenang'])
+            ->with(['barang:id_barang,nama_barang,deskripsi_barang,harga_awal,gambar', 'pemenang:id_user,nama_lengkap'])
+            ->select('id_lelang', 'id_barang', 'id_user', 'harga_akhir', 'tgl_lelang')
             ->latest('tgl_lelang')
             ->take(12)
             ->get();
