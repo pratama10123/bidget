@@ -29,10 +29,11 @@ new class extends Component
             <div class="col-md-4 col-lg-3">
                 <div class="card border-0 shadow-sm h-100">
                     <div class="card-body d-flex flex-column">
-                        {{-- Placeholder gambar --}}
-                        <div class="bg-secondary bg-opacity-10 rounded d-flex align-items-center justify-content-center mb-3" style="height: 140px;">
-                            <i class="bi bi-image text-secondary" style="font-size: 3rem;"></i>
-                        </div>
+                        {{-- Gambar barang --}}
+                        <img src="{{ $lelang->barang->gambarUrl() }}"
+                             alt="{{ $lelang->barang->nama_barang }}"
+                             class="rounded mb-3 w-100"
+                             style="height: 140px; object-fit: cover;">
 
                         <h6 class="card-title fw-semibold mb-1">{{ $lelang->barang->nama_barang ?? 'Barang' }}</h6>
 

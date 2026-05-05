@@ -52,7 +52,13 @@ DB_PASSWORD=
 php artisan key:generate
 ```
 
-### 5. Jalankan migrasi & seeder
+### 5. Buat symlink storage
+
+```bash
+php artisan storage:link
+```
+
+### 6. Jalankan migrasi & seeder
 
 ```bash
 php artisan migrate:fresh --seed
@@ -60,9 +66,10 @@ php artisan migrate:fresh --seed
 
 Perintah ini akan:
 - Membuat seluruh tabel (6 tabel utama + tabel pendukung)
+- Menambah kolom `gambar` pada tabel `tb_barang`
 - Mengisi data awal: level, petugas, barang, masyarakat, lelang, dan riwayat penawaran
 
-### 6. Jalankan server
+### 7. Jalankan server
 
 ```bash
 php artisan serve
@@ -95,7 +102,7 @@ Akses aplikasi di **http://localhost:8000**
 | 1 | `tb_level` | `id_level` (tinyIncrements) | Level petugas: `administrator`, `petugas` |
 | 2 | `tb_petugas` | `id_petugas` (integer) | Data petugas dengan relasi ke `tb_level` |
 | 3 | `tb_masyarakat` | `id_user` (bigIncrements) | Data masyarakat (pengikut lelang) |
-| 4 | `tb_barang` | `id_barang` (bigIncrements) | Data barang yang dilelang |
+| 4 | `tb_barang` | `id_barang` (bigIncrements) | Data barang yang dilelang, memiliki kolom `gambar` |
 | 5 | `tb_lelang` | `id_lelang` (bigIncrements) | Data sesi lelang (status: `dibuka`/`ditutup`) |
 | 6 | `history_lelang` | `id_history` (bigIncrements) | Riwayat penawaran harga |
 
@@ -167,7 +174,7 @@ Route tertentu dibatasi lebih lanjut dengan middleware `role:administrator` atau
 | Fitur | Administrator | Petugas |
 |---|---|---|
 | Dashboard | ✅ | ✅ |
-| Kelola Barang (CRUD) | ✅ | ✅ |
+| Kelola Barang (CRUD + Gambar) | ✅ | ✅ |
 | Kelola Petugas (CRUD) | ✅ | ❌ |
 | Buka/Tutup Lelang | ❌ | ✅ |
 | Lihat Laporan | ✅ | ✅ |
@@ -192,18 +199,52 @@ Sidebar di `layouts/admin.blade.php` menyesuaikan menu berdasarkan level:
 ### `⚡lelang-list` — Daftar Lelang Publik
 
 - Menampilkan grid kartu barang yang sedang dilelang (`status = 'dibuka'`)
-- Setiap kartu: placeholder gambar, nama barang, jumlah tawaran, harga akhir, tombol "Lihat Detail"
+- Setiap kartu: gambar barang (`gambarUrl()`), nama barang, jumlah tawaran, harga akhir, tombol "Lihat Detail"
 - **Auto-polling setiap 10 detik** (`wire:poll.10s`)
 
 ### `⚡lelang-detail` — Detail & Bidding
 
-- Menampilkan detail barang dan harga saat ini
+- Menampilkan detail barang (termasuk gambar via `gambarUrl()`), harga saat ini, dan deskripsi
 - **Polling 10 detik** untuk update harga dan status otomatis
 - Form input penawaran dengan `wire:model`
 - **DB Transaction + row lock** (`lockForUpdate`) untuk mencegah *race condition*
 - Tombol submit dengan loading state (`wire:loading`)
 - Tabel riwayat penawaran
 - Jika lelang ditutup → form disembunyikan, tampilkan pesan "Lelang telah ditutup"
+
+---
+
+## 🖼️ Fitur Gambar Barang
+
+Setiap barang dapat memiliki satu gambar yang diunggah saat tambah atau edit.
+
+### Upload & Validasi
+
+- **Field:** `gambar` (nullable)
+- **Format:** `jpeg`, `png`, `jpg`, `gif`, `webp`
+- **Ukuran maksimal:** 2 MB
+- **Penyimpanan:** `storage/app/public/barang/`
+
+### Model `Barang`
+
+| Method | Keterangan |
+|---|---|
+| `gambarUrl()` | Mengembalikan URL lengkap gambar (`asset('storage/...')`) atau placeholder `images/placeholder.jpg` jika kosong |
+
+### Controller `BarangController`
+
+| Method | Perilaku |
+|---|---|
+| `store()` | Validasi gambar opsional; upload ke `barang/`, simpan path ke DB |
+| `update()` | Jika ada file baru → hapus file lama dulu, lalu upload yang baru. Jika tidak ada, biarkan kolom tetap |
+| `destroy()` | Hapus file fisik dari storage sebelum menghapus record |
+
+### Alur di View
+
+- **create.blade.php** — Form dengan `enctype="multipart/form-data"`, input file
+- **edit.blade.php** — Form `enctype`, input file, pratinjau gambar lama menggunakan `$barang->gambarUrl()`
+- **index.blade.php** — Kolom **Gambar** dengan thumbnail `60×60` (`object-fit: cover`)
+- **Halaman publik (Livewire)** — Gambar ditampilkan dari `$lelang->barang->gambarUrl()`
 
 ---
 
@@ -224,7 +265,7 @@ Sidebar di `layouts/admin.blade.php` menyesuaikan menu berdasarkan level:
 ```
 app/Http/Controllers/
 ├── Admin/
-│   ├── BarangController.php      # CRUD Barang (semua level)
+│   ├── BarangController.php      # CRUD Barang + upload/hapus gambar
 │   ├── LelangController.php      # Manajemen lelang — buka/tutup (petugas only)
 │   ├── LaporanController.php     # Laporan lelang selesai (semua level)
 │   └── PetugasController.php     # CRUD Petugas (administrator only)
@@ -247,9 +288,9 @@ resources/views/
 ├── admin/
 │   ├── dashboard.blade.php
 │   ├── barang/
-│   │   ├── index.blade.php
-│   │   ├── create.blade.php
-│   │   └── edit.blade.php
+│   │   ├── index.blade.php       # Tabel barang + thumbnail gambar
+│   │   ├── create.blade.php      # Form tambah + upload gambar
+│   │   └── edit.blade.php        # Form edit + upload/pratinjau gambar
 │   ├── petugas/
 │   │   ├── index.blade.php       # Tabel data petugas
 │   │   ├── create.blade.php      # Form tambah petugas
@@ -263,8 +304,8 @@ resources/views/
 │   ├── index.blade.php
 │   └── show.blade.php
 └── components/
-    ├── ⚡lelang-list.blade.php    # Livewire SFC
-    └── ⚡lelang-detail.blade.php  # Livewire SFC
+    ├── ⚡lelang-list.blade.php    # Livewire SFC — tampilkan gambar barang
+    └── ⚡lelang-detail.blade.php  # Livewire SFC — tampilkan gambar barang
 ```
 
 ---
@@ -290,7 +331,8 @@ Seeder akan mengisi data contoh sebagai berikut:
 - ✅ **Pemisahan Role Administrator & Petugas** — Hak akses berbeda untuk CRUD petugas, manajemen lelang, dan laporan
 - ✅ **Middleware Role Spesifik** — Parameter tunggal `role:administrator` / `role:petugas`
 - ✅ **Sidebar Dinamis** — Menu menyesuaikan level user yang login
-- ✅ **CRUD Barang** — Manajemen data barang dengan validasi
+- ✅ **Upload Gambar Barang** — Upload, pratinjau, dan hapus otomatis file gambar pada CRUD barang
+- ✅ **CRUD Barang** — Manajemen data barang dengan validasi dan upload gambar
 - ✅ **CRUD Petugas** — Manajemen data petugas oleh administrator (dengan proteksi hapus jika lelang aktif)
 - ✅ **Manajemen Lelang** — Buka & tutup lelang oleh petugas
 - ✅ **Live Bidding** — Penawaran real-time dengan polling otomatis
@@ -309,6 +351,9 @@ php artisan migrate:fresh --seed
 
 # Hanya seed ulang (tanpa reset)
 php artisan db:seed
+
+# Buat symlink storage (wajib untuk akses gambar)
+php artisan storage:link
 
 # Clear cache
 php artisan view:clear

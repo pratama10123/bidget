@@ -106,10 +106,11 @@ new class extends Component
                     <div class="card-body p-4">
                         <div class="row">
                             <div class="col-md-5">
-                                {{-- Placeholder gambar --}}
-                                <div class="bg-secondary bg-opacity-10 rounded d-flex align-items-center justify-content-center" style="height: 220px;">
-                                    <i class="bi bi-image text-secondary" style="font-size: 4rem;"></i>
-                                </div>
+                                {{-- Gambar barang --}}
+                                <img src="{{ $this->lelang->barang->gambarUrl() }}"
+                                     alt="{{ $this->lelang->barang->nama_barang }}"
+                                     class="rounded w-100"
+                                     style="height: 220px; object-fit: cover;">
                             </div>
                             <div class="col-md-7">
                                 <h4 class="mb-2">{{ $this->lelang->barang->nama_barang ?? '-' }}</h4>

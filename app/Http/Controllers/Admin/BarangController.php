@@ -36,7 +36,12 @@ class BarangController extends Controller
             'tgl'              => ['required', 'date'],
             'harga_awal'       => ['required', 'numeric'],
             'deskripsi_barang' => ['nullable', 'string'],
+            'gambar'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
         ]);
+
+        if ($request->hasFile('gambar')) {
+            $validated['gambar'] = $request->file('gambar')->store('barang', 'public');
+        }
 
         Barang::create($validated);
 
@@ -66,7 +71,17 @@ class BarangController extends Controller
             'tgl'              => ['required', 'date'],
             'harga_awal'       => ['required', 'numeric'],
             'deskripsi_barang' => ['nullable', 'string'],
+            'gambar'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
         ]);
+
+        if ($request->hasFile('gambar')) {
+            // Hapus file lama jika ada
+            if ($barang->gambar) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($barang->gambar);
+            }
+
+            $validated['gambar'] = $request->file('gambar')->store('barang', 'public');
+        }
 
         $barang->update($validated);
 
@@ -89,6 +104,11 @@ class BarangController extends Controller
         if ($hasActiveLelang) {
             return redirect()->route('admin.barang.index')
                 ->with('error', 'Barang tidak dapat dihapus karena masih memiliki lelang aktif.');
+        }
+
+        // Hapus file gambar jika ada
+        if ($barang->gambar) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($barang->gambar);
         }
 
         $barang->delete();

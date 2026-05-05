@@ -16,7 +16,17 @@ class Barang extends Model
         'tgl',
         'harga_awal',
         'deskripsi_barang',
+        'gambar',
     ];
+
+    public function gambarUrl(): string
+    {
+        if ($this->gambar) {
+            return asset('storage/' . $this->gambar);
+        }
+
+        return asset('images/placeholder.jpg');
+    }
 
     public function lelang()
     {

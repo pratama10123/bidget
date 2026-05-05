@@ -31,6 +31,7 @@
                 <thead class="table-light">
                     <tr>
                         <th class="px-3">No</th>
+                        <th>Gambar</th>
                         <th>Nama Barang</th>
                         <th>Tanggal Masuk</th>
                         <th>Harga Awal</th>
@@ -41,6 +42,10 @@
                     @forelse ($barang as $item)
                         <tr>
                             <td class="px-3">{{ $loop->iteration + ($barang->currentPage() - 1) * $barang->perPage() }}</td>
+                            <td>
+                                <img src="{{ $item->gambarUrl() }}" alt="{{ $item->nama_barang }}"
+                                    class="img-thumbnail" style="width: 60px; height: 60px; object-fit: cover;">
+                            </td>
                             <td>{{ $item->nama_barang }}</td>
                             <td>{{ \Carbon\Carbon::parse($item->tgl)->format('d/m/Y') }}</td>
                             <td>Rp {{ number_format($item->harga_awal, 0, ',', '.') }}</td>
@@ -59,7 +64,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-4">Belum ada data barang.</td>
+                            <td colspan="6" class="text-center text-muted py-4">Belum ada data barang.</td>
                         </tr>
                     @endforelse
                 </tbody>
