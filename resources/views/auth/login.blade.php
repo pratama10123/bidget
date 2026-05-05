@@ -44,9 +44,6 @@
                     <p class="text-center mt-3 mb-1">
                         Belum punya akun? <a href="{{ route('register') }}">Daftar di sini</a>
                     </p>
-                    <p class="text-center mb-0">
-                        <a href="{{ route('petugas.login') }}">Login sebagai Petugas</a>
-                    </p>
                 </div>
             </div>
         </div>
