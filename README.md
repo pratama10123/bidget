@@ -118,7 +118,7 @@ Akses aplikasi di **http://localhost:8000**
 ---
 
 ## 📂 Struktur Database
-
+lokasi db hasil ekspor:database/backup-lelang.sql
 ### Tabel Utama
 
 | No | Tabel | Primary Key | Keterangan |
