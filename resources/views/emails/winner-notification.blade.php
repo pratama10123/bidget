@@ -13,15 +13,17 @@ Anda telah memenangkan lelang untuk barang **{{ $namaBarang }}** dengan harga ak
 | **Batas Pembayaran** | {{ $deadlineFormatted }} |
 | **Sisa Waktu** | {{ $sisaJam }} jam |
 
-Segera lakukan pembayaran sebelum batas waktu yang ditentukan untuk mengkonfirmasi kemenangan Anda.
+Silakan lakukan pembayaran melalui link berikut:
 
 <x-mail::button :url="$paymentLink" color="success">
-Bayar Sekarang
+Bayar via Midtrans
 </x-mail::button>
 
 Jika tombol di atas tidak berfungsi, salin tautan berikut ke browser Anda:
 
 `{{ $paymentLink }}`
+
+Pembayaran akan diproses secara otomatis setelah Anda menyelesaikan pembayaran di halaman Midtrans.
 
 Terima kasih telah berpartisipasi dalam lelang kami!
 

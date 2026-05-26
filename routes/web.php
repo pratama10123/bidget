@@ -120,6 +120,15 @@ Route::prefix('admin')->middleware(['auth:petugas'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
+| Rute Pembayaran Midtrans (Publik - untuk redirect dari email & Midtrans)
+|--------------------------------------------------------------------------
+*/
+Route::get('/payment/checkout/{snap_token}', [\App\Http\Controllers\PaymentController::class, 'checkout'])->name('payment.checkout');
+Route::get('/payment/success', [\App\Http\Controllers\PaymentController::class, 'success'])->name('payment.success');
+Route::get('/payment/failed', [\App\Http\Controllers\PaymentController::class, 'failed'])->name('payment.failed');
+
+/*
+|--------------------------------------------------------------------------
 | Rute Publik (Guest)
 |--------------------------------------------------------------------------
 */

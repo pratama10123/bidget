@@ -475,6 +475,153 @@ resources/views/
 
 ---
 
+## 💳 Integrasi Midtrans (Pembayaran Otomatis)
+
+Mulai **25 Mei 2026**, sistem telah diintegrasikan dengan **Midtrans Snap** untuk pembayaran otomatis menggantikan sistem upload bukti transfer manual. Berikut detail perubahan dan cara kerjanya:
+
+### ✨ Perubahan yang Dilakukan
+
+| Area | Sebelum | Sesudah |
+|------|---------|---------|
+| **Pembayaran** | Upload bukti transfer → verifikasi petugas | Bayar langsung via Midtrans (CC, Virtual Account, dll) |
+| **Notifikasi** | Email berisi link halaman detail transaksi | Email berisi **link redirect langsung** ke halaman Midtrans |
+| **Update Status** | Petugas verifikasi manual → status `paid` | Otomatis `paid` saat Midtrans redirect balik |
+| **Tabel `tb_transaksi`** | Kolom `payment_link`, status `expired`/`cancelled` | Kolom `order_id` (unique), `snap_token`, status `pending`/`paid`/`failed` |
+| **Pengiriman Email** | `queue()` via job queue | `send()` langsung (tanpa queue/cron) |
+
+### 📁 File Baru
+
+| File | Fungsi |
+|------|--------|
+| `database/migrations/2025_06_01_000001_add_midtrans_columns_to_transaksi.php` | Migrasi: tambah kolom `order_id` (unique), `snap_token`, ubah enum status |
+| `config/midtrans.php` | Konfigurasi Midtrans (server key, client key, environment) |
+| `app/Http/Controllers/PaymentController.php` | 3 method: `checkout`, `success`, `failed` |
+| `resources/views/payment/success.blade.php` | Halaman sukses setelah bayar Midtrans |
+| `resources/views/payment/failed.blade.php` | Halaman gagal pembayaran |
+
+### 📝 File yang Dimodifikasi
+
+| File | Perubahan |
+|------|-----------|
+| `app/Http/Controllers/Admin/LelangController.php` | Method `tutup()`: panggil Midtrans Snap API, simpan `order_id` + `snap_token`, kirim `redirect_url` via email |
+| `app/Models/Transaksi.php` | Tambah `order_id`, `snap_token` ke `$fillable`; hapus method `markAsExpired()` |
+| `app/Mail/WinnerNotification.php` | Hapus `Queueable` trait (pakai `send()` langsung) |
+| `resources/views/emails/winner-notification.blade.php` | Button link mengarah ke URL redirect Midtrans |
+| `routes/web.php` | Tambah 3 route publik: `/payment/checkout`, `/payment/success`, `/payment/failed` |
+
+### 🔄 Alur Pembayaran Midtrans
+
+```
+Petugas tutup lelang
+    │
+    ▼
+LelangController@tutup()
+    │  ├─ Generate order_id: "LELANG-{id}-{timestamp}"
+    │  ├─ Panggil Midtrans Snap API → dapat snap_token & redirect_url
+    │  ├─ Simpan order_id, snap_token ke tb_transaksi
+    │  └─ Kirim email ke pemenang berisi LINK REDIRECT MIDTRANS
+    ▼
+Pemenang buka email → klik link
+    │
+    ▼
+https://app.sandbox.midtrans.com/snap/v1/transactions/{token}/redirect
+    │
+    ▼
+Halaman Pembayaran Midtrans (pilih metode: CC, VA, dll)
+    │  ├─ [SUCCESS] → redirect ke /payment/success?order_id=...
+    │  │               → PaymentController@success()
+    │  │               → update status = paid, paid_at = now
+    │  │
+    │  └─ [FAILED/CANCEL] → redirect ke /payment/failed?order_id=...
+    │                      → PaymentController@failed()
+    │                      → tampilkan halaman gagal
+```
+
+### ⚙️ Konfigurasi .env
+
+Tambahkan ke file `.env` Anda:
+
+```env
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxxxxxx
+MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxx
+MIDTRANS_IS_PRODUCTION=false
+```
+
+Dapatkan Server Key & Client Key dari [Midtrans Dashboard](https://dashboard.midtrans.com) → pilih environment **Sandbox**.
+
+### 🚀 Cara Menjalankan Server
+
+Karena sistem sekarang tidak lagi menggunakan job queue (pengiriman email langsung `send()` bukan `queue()`), Anda tidak perlu menjalankan queue worker. Cukup jalankan development server saja:
+
+```bash
+php artisan serve
+```
+
+Server akan berjalan di `http://localhost:8000`.
+
+### 🧪 Cara Testing
+
+#### Persiapan
+1. Daftar akun di [Midtrans Dashboard](https://dashboard.midtrans.com)
+2. Pilih menu **Settings → Access Keys** → salin `Server Key` (sandbox) dan `Client Key` (sandbox)
+3. Masukkan ke `.env` seperti di atas
+4. Jalankan migration:
+   ```bash
+   php artisan migrate
+   ```
+
+#### Skenario Test
+
+##### 1. Test Lelang & Dapat Link Midtrans
+- Login sebagai **petugas** (`petugas1` / `password`)
+- Buka menu **Lelang** → klik **Buka Lelang Baru** → pilih barang → simpan
+- Login sebagai **masyarakat** di tab lain → buka lelang → lakukan bidding
+- Kembali ke akun petugas → klik **Tutup** pada lelang yang aktif
+- Sistem akan:
+  - Generate `order_id` unik (`LELANG-{id}-{timestamp}`)
+  - Panggil API Midtrans Snap → dapat `snap_token` dan `redirect_url`
+  - Simpan data ke `tb_transaksi`
+  - Kirim email ke pemenang berisi **link pembayaran Midtrans**
+
+> 💡 Tips: Untuk cek email tanpa server SMTP sungguhan, gunakan **Mailtrap** →
+> Set `.env`: `MAIL_MAILER=smtp`, `MAIL_HOST=sandbox.smtp.mailtrap.io`, `MAIL_PORT=2525`,
+> `MAIL_USERNAME=your_mailtrap_username`, `MAIL_PASSWORD=your_mailtrap_password`
+
+##### 2. Test Pembayaran Sukses (Simulasi Kartu Kredit)
+- Buka email pemenang (atau dashboard Mailtrap)
+- Klik tombol **"Bayar via Midtrans"** di email
+- Anda akan diarahkan ke halaman pembayaran Midtrans Sandbox
+- Pilih metode **"Credit Card"**
+- Isi data kartu:
+
+  | Field | Value |
+  |-------|-------|
+  | Card Number | `4811 1111 1111 1114` |
+  | Expiry Month/Year | Bulan/tahun depan (contoh: `12` / `28`) |
+  | CVV | `123` |
+
+- Klik **Bayar**
+- Masukkan OTP: `112233` (opsional, jika diminta)
+- Setelah sukses, Midtrans akan redirect ke:
+  `http://localhost:8000/payment/success?order_id=LELANG-1-xxxxx`
+- Status transaksi otomatis berubah menjadi **paid**, `paid_at` tercatat
+
+##### 3. Test Pembayaran Gagal / Dibatalkan
+- Ulangi langkah lelang & dapatkan link Midtrans lagi
+- Klik link Midtrans di email
+- Di halaman Midtrans, klik tombol **Cancel** atau **Back**
+- Akan redirect ke `/payment/failed`
+- Transaksi tetap berstatus **pending** (belum berubah)
+
+##### 4. Cek Database
+```sql
+SELECT id_transaksi, order_id, snap_token, status, paid_at
+FROM tb_transaksi
+WHERE status = 'paid' OR status = 'pending';
+```
+
+---
+
 ## 🧪 Data Seeder
 
 Seeder akan mengisi data contoh sebagai berikut:
@@ -505,6 +652,10 @@ Seeder akan mengisi data contoh sebagai berikut:
 - ✅ **Pengingat Pembayaran Otomatis** — Reminder 6 jam sebelum deadline via scheduler
 - ✅ **Blokir Akun Otomatis** — Akun pemenang diblokir jika tidak membayar dalam 24 jam
 - ✅ **Log Pengiriman Email** — Semua email tercatat di `tb_email_logs`
+- ✅ **Integrasi Midtrans Snap** — Pembayaran otomatis via Kartu Kredit, Virtual Account, dll
+- ✅ **Redirect Pembayaran** — Pemenang diarahkan langsung ke halaman Midtrans dari email
+- ✅ **Update Status Otomatis** — Transaksi jadi `paid` saat Midtrans redirect balik
+- ✅ **Tanpa Queue / Cron** — Semua proses sinkron, tidak perlu worker antrian
 - ✅ **SweetAlert2** — Konfirmasi interaktif untuk aksi penting
 - ✅ **Laporan Lelang** — Data lelang selesai dengan informasi pemenang
 - ✅ **Unified Logout** — Single endpoint logout untuk kedua guard

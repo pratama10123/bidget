@@ -15,11 +15,13 @@ class CheckExpiredPayments extends Command
 
     public function handle(): void
     {
-        $transaksis = Transaksi::expiredButStillPending()->get();
+        $transaksis = Transaksi::where('status', 'pending')
+            ->where('payment_deadline', '<', now())
+            ->get();
         $count = 0;
 
         foreach ($transaksis as $transaksi) {
-            $transaksi->markAsExpired();
+            $transaksi->update(['status' => 'failed']);
 
             $user = $transaksi->user;
             $user->block();

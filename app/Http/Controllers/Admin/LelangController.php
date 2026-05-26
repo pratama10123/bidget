@@ -98,44 +98,72 @@ class LelangController extends Controller
                 throw new \Exception('Tidak ada pemenang untuk lelang ini.');
             }
 
+            // Generate order_id unik
+            $orderId = 'LELANG-' . $lelang->id_lelang . '-' . time();
+
+            // Set konfigurasi Midtrans
+            \Midtrans\Config::$serverKey = config('midtrans.server_key');
+            \Midtrans\Config::$isProduction = config('midtrans.is_production');
+            \Midtrans\Config::$isSanitized = config('midtrans.is_sanitized');
+            \Midtrans\Config::$is3ds = config('midtrans.is_3ds');
+
+            // Parameter Snap
+            $params = [
+                'transaction_details' => [
+                    'order_id' => $orderId,
+                    'gross_amount' => (int) $hargaAkhir,
+                ],
+                'customer_details' => [
+                    'first_name' => $pemenang->nama_lengkap,
+                    'email' => $pemenang->email,
+                ],
+                'callbacks' => [
+                    'finish' => route('payment.success'),
+                ],
+            ];
+
+            // Dapatkan Snap token dan redirect URL dari Midtrans
+            $snapResponse = \Midtrans\Snap::createTransaction($params);
+            $snapToken = $snapResponse->token;
+            $redirectUrl = $snapResponse->redirect_url;
+
+            // Buat transaksi
             $transaksi = \App\Models\Transaksi::create([
                 'id_lelang'        => $lelang->id_lelang,
                 'id_user'          => $pemenang->id_user,
                 'total_harga'      => $hargaAkhir,
-                'payment_deadline' => now()->addDay(),
                 'status'           => 'pending',
-                'payment_method'   => 'manual',
+                'order_id'         => $orderId,
+                'snap_token'       => $snapToken,
+                'payment_method'   => 'midtrans',
+                'payment_deadline' => now()->addDay(),
             ]);
 
-            $paymentLink = route('transaksi.show', $transaksi->id_transaksi);
-
-            $transaksi->update([
-                'payment_link' => $paymentLink,
-            ]);
-
-            Mail::to($pemenang->email)->queue(new WinnerNotification($transaksi, [
+            // Kirim email ke pemenang dengan link redirect Midtrans langsung
+            Mail::to($pemenang->email)->send(new WinnerNotification($transaksi, [
                 'namaPemenang'     => $pemenang->nama_lengkap,
                 'namaBarang'       => $lelang->barang->nama_barang ?? 'Barang',
                 'hargaAkhir'       => $hargaAkhir,
-                'paymentLink'      => $paymentLink,
+                'paymentLink'      => $redirectUrl,
                 'deadlineFormatted' => $transaksi->payment_deadline->format('d M Y H:i'),
                 'sisaJam'          => $transaksi->getRemainingHours(),
                 'idTransaksi'      => $transaksi->id_transaksi,
             ]));
 
-            EmailLog::create([
+            // Catat email log
+            \App\Models\EmailLog::create([
                 'id_transaksi'    => $transaksi->id_transaksi,
                 'recipient_email' => $pemenang->email,
                 'recipient_name'  => $pemenang->nama_lengkap,
                 'email_type'      => 'winner',
                 'subject'         => "Selamat! Anda Memenangkan Lelang {$lelang->barang->nama_barang}",
-                'status'          => 'queued',
+                'status'          => 'sent',
             ]);
 
             DB::commit();
 
             return redirect()->route('admin.lelang.index')
-                ->with('success', 'Lelang berhasil ditutup. Notifikasi telah dikirim ke pemenang.');
+                ->with('success', 'Lelang berhasil ditutup. Notifikasi pembayaran Midtrans telah dikirim ke pemenang.');
         } catch (\Exception $e) {
             DB::rollBack();
 

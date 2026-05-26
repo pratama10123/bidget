@@ -18,6 +18,8 @@ class Transaksi extends Model
         'id_user',
         'total_harga',
         'status',
+        'order_id',
+        'snap_token',
         'payment_link',
         'payment_method',
         'payment_deadline',
@@ -80,22 +82,9 @@ class Transaksi extends Model
         ]);
     }
 
-    public function markAsExpired(): void
-    {
-        $this->update([
-            'status' => 'expired',
-        ]);
-    }
-
     public function scopePending(Builder $query): void
     {
         $query->where('status', 'pending');
-    }
-
-    public function scopeExpiredButStillPending(Builder $query): void
-    {
-        $query->where('status', 'pending')
-            ->where('payment_deadline', '<', now());
     }
 
     public function scopeNeedReminder(Builder $query): void
