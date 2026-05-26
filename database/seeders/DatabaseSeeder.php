@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             LevelTableSeeder::class,
             PetugasTableSeeder::class,
             LelangSeeder::class,
+            TransaksiSeeder::class,
         ]);
     }
 }

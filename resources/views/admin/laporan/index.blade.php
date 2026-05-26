@@ -29,7 +29,7 @@
                         <th>Harga Awal</th>
                         <th>Harga Akhir</th>
                         <th>Pemenang</th>
-                        <th>Telp Pemenang</th>
+                        <th>Email Pemenang</th>
                         <th>Petugas Pembuka</th>
                     </tr>
                 </thead>
@@ -42,7 +42,7 @@
                             <td>Rp {{ number_format($item->barang->harga_awal ?? 0, 0, ',', '.') }}</td>
                             <td>Rp {{ number_format($item->harga_akhir, 0, ',', '.') }}</td>
                             <td>{{ $item->pemenang->nama_lengkap ?? '-' }}</td>
-                            <td>{{ $item->pemenang->telp ?? '-' }}</td>
+                            <td>{{ $item->pemenang->email ?? '-' }}</td>
                             <td>{{ $item->petugas->nama_petugas ?? '-' }}</td>
                         </tr>
                     @empty

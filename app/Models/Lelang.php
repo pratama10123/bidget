@@ -42,4 +42,34 @@ class Lelang extends Model
     {
         return $this->hasMany(HistoryLelang::class, 'id_lelang');
     }
+
+    // Relasi ke Transaksi
+    public function transaksi()
+    {
+        return $this->hasOne(Transaksi::class, 'id_lelang', 'id_lelang');
+    }
+
+    public function getPemenang(): ?Masyarakat
+    {
+        $highestBid = $this->history()
+            ->with('user')
+            ->orderBy('penawaran_harga', 'desc')
+            ->first();
+
+        return $highestBid?->user;
+    }
+
+    public function getHargaAkhir()
+    {
+        $highestBid = $this->history()
+            ->orderBy('penawaran_harga', 'desc')
+            ->first();
+
+        return $highestBid?->penawaran_harga;
+    }
+
+    public function hasTransaction(): bool
+    {
+        return $this->transaksi()->exists();
+    }
 }

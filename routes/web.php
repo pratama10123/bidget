@@ -6,6 +6,9 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\PetugasLoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\Admin\AdminTransaksiController;
+use App\Http\Controllers\Admin\AdminUserController;
 
 /*
 |--------------------------------------------------------------------------
@@ -84,6 +87,35 @@ Route::prefix('admin')->middleware(['auth:petugas', 'role:petugas'])->group(func
     Route::get('/lelang/create', [\App\Http\Controllers\Admin\LelangController::class, 'create'])->name('admin.lelang.create');
     Route::post('/lelang', [\App\Http\Controllers\Admin\LelangController::class, 'store'])->name('admin.lelang.store');
     Route::post('/lelang/{id}/tutup', [\App\Http\Controllers\Admin\LelangController::class, 'tutup'])->name('admin.lelang.tutup');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Rute Transaksi Masyarakat
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:web', 'not.blocked'])->group(function () {
+    Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
+    Route::get('/transaksi/{id}', [TransaksiController::class, 'show'])->name('transaksi.show');
+    Route::post('/transaksi/{id}/upload-proof', [TransaksiController::class, 'uploadProof'])->name('transaksi.upload-proof');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Rute Transaksi Admin
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin')->middleware(['auth:petugas'])->group(function () {
+    Route::get('/transaksi', [AdminTransaksiController::class, 'index'])->name('admin.transaksi.index');
+    Route::get('/transaksi/{id}', [AdminTransaksiController::class, 'show'])->name('admin.transaksi.show');
+    Route::post('/transaksi/{id}/verify', [AdminTransaksiController::class, 'verify'])->name('admin.transaksi.verify');
+    Route::post('/transaksi/{id}/reject', [AdminTransaksiController::class, 'reject'])->name('admin.transaksi.reject');
+    Route::post('/transaksi/{id}/unblock', [AdminTransaksiController::class, 'unblockUser'])->name('admin.transaksi.unblock');
+
+    Route::middleware(['role:administrator'])->group(function () {
+        Route::get('/users/blocked', [AdminUserController::class, 'blockedUsers'])->name('admin.users.blocked');
+        Route::post('/users/{id}/unblock', [AdminUserController::class, 'unblock'])->name('admin.users.unblock');
+    });
 });
 
 /*

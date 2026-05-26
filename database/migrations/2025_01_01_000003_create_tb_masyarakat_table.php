@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('nama_lengkap', 25);
             $table->string('username', 25)->unique();
             $table->string('password', 255);
-            $table->string('telp', 25);
+            $table->string('email', 255)->unique();
             $table->rememberToken();
             $table->timestamps();
         });

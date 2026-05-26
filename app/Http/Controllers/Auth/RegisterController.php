@@ -27,14 +27,14 @@ class RegisterController extends Controller
             'nama_lengkap' => ['required', 'string', 'max:25'],
             'username'     => ['required', 'string', 'max:25', 'unique:tb_masyarakat,username'],
             'password'     => ['required', 'string', 'min:8'],
-            'telp'         => ['required', 'string', 'max:25'],
+            'email'        => ['required', 'email', 'max:255', 'unique:tb_masyarakat,email'],
         ]);
 
         $user = Masyarakat::create([
             'nama_lengkap' => $validated['nama_lengkap'],
             'username'     => $validated['username'],
             'password'     => Hash::make($validated['password']),
-            'telp'         => $validated['telp'],
+            'email'        => $validated['email'],
         ]);
 
         Auth::guard('web')->login($user);

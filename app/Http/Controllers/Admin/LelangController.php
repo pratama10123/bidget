@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Barang;
 use App\Models\Lelang;
+use App\Models\EmailLog;
+use App\Mail\WinnerNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class LelangController extends Controller
 {
@@ -80,11 +84,63 @@ class LelangController extends Controller
                 ->with('error', 'Lelang sudah ditutup.');
         }
 
-        $lelang->update([
-            'status' => 'ditutup',
-        ]);
+        DB::beginTransaction();
 
-        return redirect()->route('admin.lelang.index')
-            ->with('success', 'Lelang berhasil ditutup.');
+        try {
+            $lelang->update([
+                'status' => 'ditutup',
+            ]);
+
+            $pemenang = $lelang->getPemenang();
+            $hargaAkhir = $lelang->getHargaAkhir();
+
+            if (!$pemenang || !$hargaAkhir) {
+                throw new \Exception('Tidak ada pemenang untuk lelang ini.');
+            }
+
+            $transaksi = \App\Models\Transaksi::create([
+                'id_lelang'        => $lelang->id_lelang,
+                'id_user'          => $pemenang->id_user,
+                'total_harga'      => $hargaAkhir,
+                'payment_deadline' => now()->addDay(),
+                'status'           => 'pending',
+                'payment_method'   => 'manual',
+            ]);
+
+            $paymentLink = route('transaksi.show', $transaksi->id_transaksi);
+
+            $transaksi->update([
+                'payment_link' => $paymentLink,
+            ]);
+
+            Mail::to($pemenang->email)->queue(new WinnerNotification($transaksi, [
+                'namaPemenang'     => $pemenang->nama_lengkap,
+                'namaBarang'       => $lelang->barang->nama_barang ?? 'Barang',
+                'hargaAkhir'       => $hargaAkhir,
+                'paymentLink'      => $paymentLink,
+                'deadlineFormatted' => $transaksi->payment_deadline->format('d M Y H:i'),
+                'sisaJam'          => $transaksi->getRemainingHours(),
+                'idTransaksi'      => $transaksi->id_transaksi,
+            ]));
+
+            EmailLog::create([
+                'id_transaksi'    => $transaksi->id_transaksi,
+                'recipient_email' => $pemenang->email,
+                'recipient_name'  => $pemenang->nama_lengkap,
+                'email_type'      => 'winner',
+                'subject'         => "Selamat! Anda Memenangkan Lelang {$lelang->barang->nama_barang}",
+                'status'          => 'queued',
+            ]);
+
+            DB::commit();
+
+            return redirect()->route('admin.lelang.index')
+                ->with('success', 'Lelang berhasil ditutup. Notifikasi telah dikirim ke pemenang.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return redirect()->route('admin.lelang.index')
+                ->with('error', 'Gagal menutup lelang: ' . $e->getMessage());
+        }
     }
 }

@@ -44,10 +44,22 @@
                 </li>
                 @endif
                 <li class="nav-item">
+                    <a href="{{ route('admin.transaksi.index') }}" class="nav-link text-white {{ request()->routeIs('admin.transaksi.*') ? 'active' : '' }}">
+                        <i class="bi bi-arrow-left-right me-2"></i>Transaksi
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="{{ route('admin.laporan.index') }}" class="nav-link text-white {{ request()->routeIs('admin.laporan.*') ? 'active' : '' }}">
                         <i class="bi bi-file-earmark-text me-2"></i>Laporan
                     </a>
                 </li>
+                @if ($userLevel === 'administrator')
+                <li class="nav-item">
+                    <a href="{{ route('admin.users.blocked') }}" class="nav-link text-white {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
+                        <i class="bi bi-person-lock me-2"></i>User Terblokir
+                    </a>
+                </li>
+                @endif
             </ul>
         </div>
 
