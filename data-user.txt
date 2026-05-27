@@ -1,0 +1,27 @@
+📋 DATA USER SISTEM LELANG ONLINE
+===================================
+
+🔹 LEVEL / ROLE
+────────────────
+1. administrator
+2. petugas
+
+
+🔹 PETUGAS (Login di /petugas/login)
+─────────────────────────────────────
+| Username  | Password  | Role          |
+|-----------|-----------|---------------|
+| admin     | password  | administrator |
+| petugas1  | password  | petugas       |
+
+
+🔹 MASYARAKAT (Login di /login)
+────────────────────────────────
+| Username  | Password  | Nama Lengkap              | Email                     |
+|-----------|-----------|---------------------------|---------------------------|
+| budi      | password  | Budi Santoso              | budi@example.com          |
+| siti      | password  | Siti Rahmawati            | siti@example.com          |
+| ahmad     | password  | Ahmad Hidayat             | ahmad@example.com         |
+| dewi      | password  | Dewi Lestari              | dewi@example.com          |
+| rudi      | password  | Rudi Hartono              | rudi@example.com          |
+| pratama   | password  | pratama wahyuadi saputra  | pratama27649@gmail.com    |
