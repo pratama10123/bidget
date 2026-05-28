@@ -181,11 +181,7 @@ tb_transaksi (1) ──< (N) tb_email_logs
 
 Middleware: `auth:web` + `not.blocked` (akun yang diblokir tidak dapat mengakses)
 
-| Method | URI | Name | Keterangan |
-|---|---|---|---|
-| GET | `/transaksi` | `transaksi.index` | Daftar transaksi saya |
-| GET | `/transaksi/{id}` | `transaksi.show` | Detail transaksi & upload bukti bayar |
-| POST | `/transaksi/{id}/upload-proof` | `transaksi.upload-proof` | Upload bukti transfer |
+> Saat ini tidak ada halaman khusus masyarakat. Masyarakat hanya menerima email berisi link pembayaran Midtrans.
 
 ### Halaman Petugas / Admin
 
@@ -217,9 +213,7 @@ Route tertentu dibatasi lebih lanjut dengan middleware `role:administrator` atau
 | GET | `/admin/laporan` | `admin.laporan.index` | — | Laporan lelang selesai (semua level) |
 | GET | `/admin/transaksi` | `admin.transaksi.index` | — | Daftar semua transaksi |
 | GET | `/admin/transaksi/{id}` | `admin.transaksi.show` | — | Detail transaksi |
-| POST | `/admin/transaksi/{id}/verify` | `admin.transaksi.verify` | — | Verifikasi pembayaran |
-| POST | `/admin/transaksi/{id}/reject` | `admin.transaksi.reject` | — | Tolak bukti bayar |
-| POST | `/admin/transaksi/{id}/unblock` | `admin.transaksi.unblock` | — | Buka blokir user |
+| POST | `/admin/transaksi/{id}/unblock` | `admin.transaksi.unblock` | — | Buka blokir user dari transaksi failed |
 | GET | `/admin/users/blocked` | `admin.users.blocked` | `administrator` | Daftar user terblokir |
 | POST | `/admin/users/{id}/unblock` | `admin.users.unblock` | `administrator` | Buka blokir user |
 
@@ -236,7 +230,7 @@ Route tertentu dibatasi lebih lanjut dengan middleware `role:administrator` atau
 | Kelola Petugas (CRUD) | ✅ | ❌ |
 | Buka/Tutup Lelang | ❌ | ✅ |
 | Lihat Laporan | ✅ | ✅ |
-| Kelola Transaksi (lihat, verifikasi, tolak) | ✅ | ✅ |
+| Kelola Transaksi (lihat, unblock user) | ✅ | ✅ |
 | Kelola User Terblokir (buka blokir) | ✅ | ❌ |
 
 ### Middleware CheckRole
@@ -260,7 +254,6 @@ Setiap kali lelang ditutup, sistem secara otomatis mengirimkan email kepada peme
 | Email | Trigger | Penerima |
 |---|---|---|
 | **WinnerNotification** | Petugas menutup lelang (via Midtrans) | Pemenang lelang |
-| **PaymentSuccessConfirmation** | Midtrans redirect back sukses | Pemenang |
 | **AccountBlockedNotification** | Transaksi failed via scheduler | Pemenang yang tidak bayar |
 | **AccountUnblockedNotification** | Admin membuka blokir manual | User yang dibuka blokirnya |
 
@@ -426,7 +419,7 @@ app/Http/Controllers/
 │   │                              #   Method tutup() membuat transaksi & mengirim email
 │   ├── LaporanController.php     # Laporan lelang selesai (semua level)
 │   ├── PetugasController.php     # CRUD Petugas (administrator only)
-│   ├── AdminTransaksiController.php  # Verifikasi pembayaran, tolak bukti, unblock user
+│   ├── AdminTransaksiController.php  # Daftar & detail transaksi, unblock user
 │   └── AdminUserController.php       # Daftar user terblokir & buka blokir
 ├── Auth/
 │   ├── LogoutController.php      # Unified logout multi-guard
@@ -436,7 +429,7 @@ app/Http/Controllers/
 ├── DashboardController.php       # Dashboard admin (semua level)
 ├── LelangPublicController.php    # Halaman publik
 ├── PaymentController.php          # Midtrans checkout, success, failed
-└── TransaksiController.php       # Halaman transaksi masyarakat (index, show, upload bukti)
+└── TransaksiController.php       # Stub kosong — tidak digunakan
 
 resources/views/
 ├── layouts/
@@ -463,7 +456,7 @@ resources/views/
 │   │   └── index.blade.php
 │   ├── transaksi/
 │   │   ├── index.blade.php       # Tabel transaksi + filter status
-│   │   └── show.blade.php        # Detail transaksi, tombol verifikasi/tolak/unblock
+│   │   └── show.blade.php        # Detail transaksi, info Midtrans, tombol unblock
 │   └── users/
 │       └── blocked.blade.php     # Tabel user terblokir
 ├── lelang/
@@ -472,9 +465,6 @@ resources/views/
 ├── payment/
 │   ├── success.blade.php         # Halaman sukses bayar Midtrans
 │   └── failed.blade.php          # Halaman gagal bayar
-├── transaksi/                    # (folder baru)
-│   ├── index.blade.php           # Daftar transaksi user
-│   └── show.blade.php            # Detail transaksi, petunjuk bayar & upload bukti
 ├── components/
 │   ├── ⚡lelang-list.blade.php    # Livewire SFC — tampilkan gambar barang
 │   └── ⚡lelang-detail.blade.php  # Livewire SFC — tampilkan gambar barang
