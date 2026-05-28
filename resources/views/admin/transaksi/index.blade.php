@@ -30,8 +30,7 @@
                     <option value="">Semua Status</option>
                     <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
                     <option value="paid" {{ request('status') == 'paid' ? 'selected' : '' }}>Paid</option>
-                    <option value="expired" {{ request('status') == 'expired' ? 'selected' : '' }}>Expired</option>
-                    <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                    <option value="failed" {{ request('status') == 'failed' ? 'selected' : '' }}>Failed</option>
                 </select>
             </div>
             @if (request('status'))
@@ -66,10 +65,8 @@
                                     <span class="badge bg-warning text-dark">Pending</span>
                                 @elseif ($transaksi->status == 'paid')
                                     <span class="badge bg-success">Paid</span>
-                                @elseif ($transaksi->status == 'expired')
-                                    <span class="badge bg-danger">Expired</span>
-                                @elseif ($transaksi->status == 'cancelled')
-                                    <span class="badge bg-secondary">Cancelled</span>
+                                @elseif ($transaksi->status == 'failed')
+                                    <span class="badge bg-danger">Failed</span>
                                 @endif
                             </td>
                             <td>

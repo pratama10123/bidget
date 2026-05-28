@@ -51,8 +51,8 @@
                                 Kembali ke Beranda
                             </a>
                             @auth('web')
-                                <a href="{{ route('transaksi.index') }}" class="btn btn-outline-secondary px-4">
-                                    Lihat Transaksi Saya
+                                <a href="{{ route('home') }}" class="btn btn-outline-secondary px-4">
+                                    Kembali ke Beranda
                                 </a>
                             @endauth
                         </div>

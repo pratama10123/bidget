@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaksi;
-use App\Mail\PaymentSuccessConfirmation;
 use App\Mail\AccountUnblockedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 
 class AdminTransaksiController extends Controller
 {
@@ -42,50 +40,6 @@ class AdminTransaksiController extends Controller
             ->findOrFail($id);
 
         return view('admin.transaksi.show', compact('transaksi'));
-    }
-
-    /**
-     * Verifikasi pembayaran transaksi.
-     */
-    public function verify($id)
-    {
-        $transaksi = Transaksi::findOrFail($id);
-
-        $transaksi->update([
-            'status'       => 'paid',
-            'paid_at'      => now(),
-            'verified_by'  => auth('petugas')->id(),
-            'verified_at'  => now(),
-        ]);
-
-        Mail::to($transaksi->user->email)->queue(new PaymentSuccessConfirmation([
-            'namaBarang'  => $transaksi->lelang->barang->nama_barang ?? 'Barang',
-            'totalHarga'  => $transaksi->total_harga,
-            'idTransaksi' => $transaksi->id_transaksi,
-            'paidAt'      => $transaksi->paid_at->format('d M Y H:i'),
-        ]));
-
-        return redirect()->route('admin.transaksi.index')
-            ->with('success', 'Pembayaran berhasil diverifikasi.');
-    }
-
-    /**
-     * Tolak bukti pembayaran (hapus file bukti).
-     */
-    public function reject($id)
-    {
-        $transaksi = Transaksi::findOrFail($id);
-
-        if ($transaksi->payment_proof) {
-            Storage::delete($transaksi->payment_proof);
-        }
-
-        $transaksi->update([
-            'payment_proof' => null,
-        ]);
-
-        return redirect()->route('admin.transaksi.show', $transaksi->id_transaksi)
-            ->with('success', 'Bukti pembayaran berhasil ditolak dan dihapus.');
     }
 
     /**

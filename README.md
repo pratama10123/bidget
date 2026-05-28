@@ -4,7 +4,7 @@ Berikut dokumentasi yang telah diperbarui secara lengkap tanpa ada bagian yang d
 
 # 🏆 Sistem Lelang Online
 
-Aplikasi **Sistem Lelang Online** berbasis web yang dibangun menggunakan **Laravel 13**, **Livewire 4**, dan **Bootstrap 5**. Aplikasi ini memungkinkan masyarakat untuk mengikuti lelang barang secara *real-time* serta petugas untuk mengelola barang, lelang, petugas, laporan, dan transaksi pemenang. Sistem dilengkapi notifikasi email otomatis, verifikasi pembayaran manual, dan mekanisme blokir akun bagi pemenang yang tidak menyelesaikan pembayaran tepat waktu.
+Aplikasi **Sistem Lelang Online** berbasis web yang dibangun menggunakan **Laravel 13**, **Livewire 4**, dan **Bootstrap 5**. Aplikasi ini memungkinkan masyarakat untuk mengikuti lelang barang secara *real-time* serta petugas untuk mengelola barang, lelang, petugas, laporan, dan transaksi pemenang. Pembayaran terintegrasi dengan **Midtrans Snap** secara otomatis — pemenang langsung diarahkan ke halaman pembayaran Midtrans melalui link di email, tanpa perlu upload bukti transfer manual. Dilengkapi notifikasi email, mekanisme blokir akun otomatis, dan backup database.
 
 ---
 
@@ -13,8 +13,8 @@ Aplikasi **Sistem Lelang Online** berbasis web yang dibangun menggunakan **Larav
 - PHP ^8.3
 - Composer
 - Database: MySQL / MariaDB / SQLite
-- Node.js & NPM (untuk Vite/asset building — opsional)
 - Mail server / layanan SMTP (untuk pengiriman notifikasi email)
+- Akun [Midtrans Dashboard](https://dashboard.midtrans.com) (Sandbox)
 
 ---
 
@@ -59,7 +59,14 @@ MAIL_PASSWORD=null
 MAIL_ENCRYPTION=null
 MAIL_FROM_ADDRESS="lelang@example.com"
 MAIL_FROM_NAME="Sistem Lelang"
+
+# Konfigurasi Midtrans (Sandbox)
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxxxxxx
+MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxx
+MIDTRANS_IS_PRODUCTION=false
 ```
+
+> Dapatkan Server Key & Client Key dari [Midtrans Dashboard](https://dashboard.midtrans.com) → pilih environment **Sandbox**.
 
 ### 4. Generate application key
 
@@ -83,17 +90,12 @@ Perintah ini akan:
 - Membuat seluruh tabel (8 tabel + tabel pendukung)
 - Menambah kolom `gambar` pada tabel `tb_barang`
 - Menambah kolom `is_blocked` dan `blocked_at` pada `tb_masyarakat`
+- Menambah kolom `order_id` (unique) dan `snap_token` pada `tb_transaksi`, mengubah enum status menjadi `pending`/`paid`/`failed`
 - Mengisi data awal: level, petugas, barang, masyarakat, lelang, riwayat penawaran, dan transaksi
 
-### 7. Jadwalkan cron job (untuk notifikasi otomatis)
+### 7. Jalankan server
 
-Tambahkan perintah scheduler Laravel ke crontab server:
-
-```bash
-* * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
-```
-
-### 8. Jalankan server
+Karena sistem **tidak menggunakan job queue** (email dikirim langsung via `send()`), Anda cukup menjalankan development server:
 
 ```bash
 php artisan serve
@@ -108,17 +110,21 @@ Akses aplikasi di **http://localhost:8000**
 | Role | Username | Password | Email |
 |---|---|---|---|
 | **Administrator** | `admin` | `password` | — |
-| **Petugas** | `petugas1` | `petugas1` | — |
+| **Petugas** | `petugas1` | `password` | — |
 | **Masyarakat (Budi)** | `budi` | `password` | `budi@example.com` |
 | **Masyarakat (Siti)** | `siti` | `password` | `siti@example.com` |
 | **Masyarakat (Ahmad)** | `ahmad` | `password` | `ahmad@example.com` |
 | **Masyarakat (Dewi)** | `dewi` | `password` | `dewi@example.com` |
 | **Masyarakat (Rudi)** | `rudi` | `password` | `rudi@example.com` |
+| **Masyarakat (pratama)** | `pratama` | `password` | `pratama27649@gmail.com` |
+
+> 📁 File `data-user.txt` berisi daftar lengkap semua akun yang terdaftar.
 
 ---
 
 ## 📂 Struktur Database
-lokasi db hasil ekspor:database/backup-lelang.sql
+lokasi db hasil ekspor: `database/backup-lelang.sql`
+
 ### Tabel Utama
 
 | No | Tabel | Primary Key | Keterangan |
@@ -162,6 +168,9 @@ tb_transaksi (1) ──< (N) tb_email_logs
 | GET | `/` | `home` | Halaman utama daftar lelang (Livewire) |
 | GET | `/lelang` | `lelang.index` | Daftar lelang publik |
 | GET | `/lelang/{id}` | `lelang.show` | Detail lelang & form bidding |
+| GET | `/payment/checkout/{snap_token}` | `payment.checkout` | Redirect ke halaman Midtrans |
+| GET | `/payment/success` | `payment.success` | Halaman sukses (update status jadi paid) |
+| GET | `/payment/failed` | `payment.failed` | Halaman gagal pembayaran |
 | GET | `/login` | `login` | Form login masyarakat |
 | POST | `/login` | — | Proses login masyarakat |
 | GET | `/register` | `register` | Form registrasi masyarakat (meminta **email**) |
@@ -246,14 +255,13 @@ Route tertentu dibatasi lebih lanjut dengan middleware `role:administrator` atau
 
 ## 📧 Sistem Notifikasi Email
 
-Setiap kali lelang ditutup, sistem secara otomatis mengirimkan email kepada pemenang melalui queue. Seluruh email menggunakan template Markdown dan dicatat di `tb_email_logs`.
+Setiap kali lelang ditutup, sistem secara otomatis mengirimkan email kepada pemenang secara **sinkron** (`send()`). Seluruh email menggunakan template Markdown dan dicatat di `tb_email_logs`. Pengiriman dilakukan langsung tanpa antrian (tanpa queue).
 
 | Email | Trigger | Penerima |
 |---|---|---|
-| **WinnerNotification** | Petugas menutup lelang | Pemenang lelang |
-| **PaymentReminder** | 6 jam sebelum deadline (via scheduler) | Pemenang yang belum bayar |
-| **PaymentSuccessConfirmation** | Petugas verifikasi pembayaran | Pemenang |
-| **AccountBlockedNotification** | Transaksi expired (via scheduler) | Pemenang yang tidak bayar |
+| **WinnerNotification** | Petugas menutup lelang (via Midtrans) | Pemenang lelang |
+| **PaymentSuccessConfirmation** | Midtrans redirect back sukses | Pemenang |
+| **AccountBlockedNotification** | Transaksi failed via scheduler | Pemenang yang tidak bayar |
 | **AccountUnblockedNotification** | Admin membuka blokir manual | User yang dibuka blokirnya |
 
 ### Alur Notifikasi & Transaksi (Diagram ASCII)
@@ -273,6 +281,22 @@ Setiap kali lelang ditutup, sistem secara otomatis mengirimkan email kepada peme
          |
          v
 +--------+----------+
+| Panggil Midtrans  |
+| Snap API          |
+| - order_id        |
+| - gross_amount    |
+| - customer_detail |
+| - callbacks.finish|
++--------+----------+
+         |
+         v
++--------+----------+
+| Dapat snap_token  |
+| & redirect_url    |
++--------+----------+
+         |
+         v
++--------+----------+
 | Buat transaksi    |
 | status: pending   |
 | deadline: +24 jam |
@@ -281,63 +305,47 @@ Setiap kali lelang ditutup, sistem secara otomatis mengirimkan email kepada peme
          v
 +--------+----------+
 | Kirim email       |
-| "WinnerNotification" |
-| ke pemenang       |
+| "WinnerNotification"|
+| berisi redirect_url|
+| Midtrans langsung |
+| (via send)        |
 +--------+----------+
          |
          v
 +--------+------------------------------------+
-| Pemenang menerima email & melihat transaksi |
+| Pemenang buka email & klik link Midtrans   |
 +-----+-----------------+--------------------+
       |                 |
-      | (bayar)         | (tidak bayar)
+      | (bayar)         | (batal/gagal)
       v                 v
 +-----+-----------+   +---------------------------+
-| Upload bukti    |   | Waktu berjalan...         |
-| transfer        |   | Scheduler:               |
-+-----+-----------+   | - payment:send-reminder  |
-      |               |   (6 jam sebelum deadline)|
-      v               | - payment:check-expired  |
-+-----+-----------+   |   (setiap 30 menit)      |
-| Petugas         |   +---------------------------+
-| verifikasi      |               |
-+-----+-----------+               v
-      |               +-----------+-----------+
-      v               | Deadline tercapai,    |
-+-----+-----------+   | transaksi expired     |
-| Status: paid    |   +-----------+-----------+
-| Kirim email     |               |
-| "PaymentSuccess |               v
-| Confirmation"   |   +-----------+-----------+
-+-----------------+   | Blokir akun pemenang  |
-                      | Kirim email           |
-                      | "AccountBlocked"      |
-                      +-----------+-----------+
-                                  |
-                                  v
-                      +-----------+-----------+
-                      | Admin dapat membuka   |
-                      | blokir manual via     |
-                      | panel User Terblokir  |
-                      +-----------------------+
+| Redirect ke     |   | Redirect ke               |
+| /payment/success|   | /payment/failed           |
+| ?order_id=...   |   | ?order_id=...             |
++-----+-----------+   +---------------------------+
+      |
+      v
++-----+-----------+
+| Status: paid    |
+| paid_at: now()  |
++-----------------+
 ```
 
 ---
 
 ## ⏱️ Proses Transaksi & Blokir Otomatis
 
-1. Petugas **menutup lelang** → transaksi dibuat, email pemenang dikirim, batas waktu 24 jam.
-2. Pemenang melihat detail transaksi, mentransfer sesuai nominal, dan **upload bukti**.
-3. Petugas memverifikasi bukti → transaksi **lunas**, email konfirmasi dikirim.
-4. Jika dalam 24 jam belum ada pembayaran:
-   - Transaksi otomatis menjadi `expired`
+1. Petugas **menutup lelang** → Midtrans Snap API dipanggil, transaksi dibuat, email berisi **link redirect Midtrans** dikirim langsung ke pemenang.
+2. Pemenang klik link di email → diarahkan ke halaman pembayaran Midtrans.
+3. Setelah bayar sukses → Midtrans redirect ke `/payment/success?order_id=...` → status transaksi otomatis **paid**.
+4. Jika pemenang tidak membayar dalam 24 jam:
+   - Scheduler `payment:check-expired` mengubah status transaksi menjadi `failed`
    - Akun pemenang **diblokir** (`is_blocked = true`)
    - Email pemberitahuan blokir dikirim
 5. Admin dapat **membuka blokir** secara manual dari panel User Terblokir.
 
 **Command Scheduler:**
-- `payment:check-expired` – setiap 30 menit, memeriksa dan memproses transaksi yang melewati deadline.
-- `payment:send-reminder` – setiap jam, mengirim pengingat kepada transaksi yang mendekati deadline (6 jam tersisa).
+- `payment:check-expired` – setiap 30 menit, memeriksa dan memproses transaksi yang melewati deadline (status jadi `failed`, user diblokir).
 
 ---
 
@@ -427,6 +435,7 @@ app/Http/Controllers/
 │   └── RegisterController.php    # Validasi email wajib
 ├── DashboardController.php       # Dashboard admin (semua level)
 ├── LelangPublicController.php    # Halaman publik
+├── PaymentController.php          # Midtrans checkout, success, failed
 └── TransaksiController.php       # Halaman transaksi masyarakat (index, show, upload bukti)
 
 resources/views/
@@ -460,6 +469,9 @@ resources/views/
 ├── lelang/
 │   ├── index.blade.php
 │   └── show.blade.php
+├── payment/
+│   ├── success.blade.php         # Halaman sukses bayar Midtrans
+│   └── failed.blade.php          # Halaman gagal bayar
 ├── transaksi/                    # (folder baru)
 │   ├── index.blade.php           # Daftar transaksi user
 │   └── show.blade.php            # Detail transaksi, petunjuk bayar & upload bukti
@@ -630,11 +642,11 @@ Seeder akan mengisi data contoh sebagai berikut:
 |---|---|---|
 | `tb_level` | 2 | `administrator`, `petugas` |
 | `tb_petugas` | 2 | `admin` (administrator), `petugas1` (petugas) |
-| `tb_masyarakat` | 5 | Budi, Siti, Ahmad, Dewi, Rudi (masing-masing dengan email) |
+| `tb_masyarakat` | 6 | Budi, Siti, Ahmad, Dewi, Rudi, Pratama (masing-masing dengan email) |
 | `tb_barang` | 3 | Vespa Sprint 1968, Lukisan Affandi, Polygon Xtrada 6 |
 | `tb_lelang` | 2 | 1 ditutup (Vespa), 1 dibuka (Lukisan) |
 | `history_lelang` | 8 | 5 bid untuk lelang 1, 3 bid untuk lelang 2 |
-| `tb_transaksi` | 1 | Transaksi otomatis untuk lelang Vespa (pemenang: Budi) |
+| `tb_transaksi` | 1 | Transaksi untuk lelang Vespa (pemenang: Budi, status: pending) |
 
 ---
 
@@ -648,14 +660,11 @@ Seeder akan mengisi data contoh sebagai berikut:
 - ✅ **Live Bidding** — Penawaran real-time dengan polling otomatis
 - ✅ **Race Condition Protection** — DB Transaction + `lockForUpdate`
 - ✅ **Notifikasi Email Pemenang** — Otomatis kirim email saat lelang ditutup
-- ✅ **Sistem Pembayaran Manual** — Pemenang upload bukti transfer, petugas verifikasi
-- ✅ **Pengingat Pembayaran Otomatis** — Reminder 6 jam sebelum deadline via scheduler
-- ✅ **Blokir Akun Otomatis** — Akun pemenang diblokir jika tidak membayar dalam 24 jam
-- ✅ **Log Pengiriman Email** — Semua email tercatat di `tb_email_logs`
 - ✅ **Integrasi Midtrans Snap** — Pembayaran otomatis via Kartu Kredit, Virtual Account, dll
 - ✅ **Redirect Pembayaran** — Pemenang diarahkan langsung ke halaman Midtrans dari email
 - ✅ **Update Status Otomatis** — Transaksi jadi `paid` saat Midtrans redirect balik
 - ✅ **Tanpa Queue / Cron** — Semua proses sinkron, tidak perlu worker antrian
+- ✅ **Log Pengiriman Email** — Semua email tercatat di `tb_email_logs`
 - ✅ **SweetAlert2** — Konfirmasi interaktif untuk aksi penting
 - ✅ **Laporan Lelang** — Data lelang selesai dengan informasi pemenang
 - ✅ **Unified Logout** — Single endpoint logout untuk kedua guard
@@ -671,17 +680,11 @@ php artisan migrate:fresh --seed
 # Hanya seed ulang (tanpa reset)
 php artisan db:seed
 
-# Jalankan penjadwalan otomatis (untuk development, tanpa cron)
-php artisan schedule:work
-
-# Cek transaksi expired secara manual
-php artisan payment:check-expired
-
-# Kirim pengingat manual
-php artisan payment:send-reminder
-
 # Buat symlink storage (wajib untuk akses gambar)
 php artisan storage:link
+
+# Cek transaksi yang melewati deadline (ubah jadi failed & blokir user)
+php artisan payment:check-expired
 
 # Clear cache
 php artisan view:clear
@@ -689,6 +692,9 @@ php artisan cache:clear
 
 # Lihat daftar route
 php artisan route:list
+
+# Backup database (via Docker)
+docker exec tugas-28-apr-mysql_db-1 mysqldump -u pratama -ppassword siswa tb_level tb_petugas tb_masyarakat tb_barang tb_lelang history_lelang tb_transaksi tb_email_logs > database/backup-lelang.sql
 
 # Akses Tinker (REPL)
 php artisan tinker
